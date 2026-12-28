@@ -21,14 +21,23 @@ jobs:
           gradle-version: '8.9'
 
       - name: Unzip project
-        run: unzip -q Riju-Native-Android-Project-v4.zip -d project
+        run: |
+          ls -l
+          ZIP=$(ls *.zip | sort -V | tail -n 1)
+          echo "Using: $ZIP"
+          unzip -q "$ZIP" -d project
 
       - name: Build APK
+        shell: bash
         run: |
           FILE=$(find project -name 'settings.gradle*' | head -n 1)
-          if [ -z "$FILE" ]; then echo "settings.gradle not found"; exit 1; fi
           cd "$(dirname "$FILE")"
-          if [ -f gradlew ]; then bash gradlew assembleDebug; else gradle assembleDebug; fi
+          gradle assembleDebug --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Show errors
+        if: failure()
+        run: |
+          if [ -f build.log ]; then grep -E '^e:|error:' build.log || tail -n 40 build.log; fi
 
       - uses: actions/upload-artifact@v4
         with:
